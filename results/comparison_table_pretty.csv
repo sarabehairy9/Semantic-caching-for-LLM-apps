@@ -1,0 +1,7 @@
+approach,model,threshold,hit_rate,error_rate,confirmed_error_rate,hit_precision,llm_calls,avg_latency_ms,total_cost_usd,cost_saved_pct
+No cache (baseline),-,,0.0%,0.0%,0.0%,0.0%,15000,1331.7,0.613226,0.0
+Exact-match cache (baseline),-,,3.53%,0.0%,0.0%,100.0%,14470,1284.6,0.59156,3.53
+"Semantic cache, default 0.70",all-MiniLM-L6-v2,0.7,65.79%,30.68%,19.57%,53.37%,5131,459.7,0.211438,65.52
+"Semantic cache, tuned (proposed)",all-MiniLM-L6-v2,0.94,16.56%,2.25%,1.62%,86.39%,12516,1115.4,0.51335,16.29
+"Semantic cache, default 0.70",bge-small-en-v1.5,0.7,90.21%,54.56%,28.94%,39.52%,1468,138.5,0.063278,89.68
+"Semantic cache, tuned (proposed)",bge-small-en-v1.5,0.95,18.46%,2.45%,1.68%,86.71%,12231,1094.0,0.503288,17.93

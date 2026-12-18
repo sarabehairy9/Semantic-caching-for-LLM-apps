@@ -1,0 +1,81 @@
+model,threshold,similarity,incoming_question,matched_cached_question,labelled_duplicate_of_own_pair,matched_own_pair,confirmed_not_duplicate
+all-MiniLM-L6-v2,0.94,0.999,Why didn’t TATA manufacture a highly secured Jaguar/Landrover for PM Narendra Modi ? Why PM still have to use foreign brand car like a BMW ?,Why didn’t TATA manufacture a highly secured Jaguar/Landrover for PM Narendra Modi? Why does PM still have to use foreign brand car like a BMW?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9978,What's the best country to visit in summer?,What's the best country to visit in the summer?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9975,"What are the characteristics of someone with Sun in Scorpio, Moon in Leo and Sagittarius rising?","What are the characteristics of someone with Sun in Leo, Moon in Scorpio, and Sagittarius rising?",False,True,True
+all-MiniLM-L6-v2,0.94,0.9975,How can I remember how to write the Chinese character 鼠?,How do I remember how to write the Chinese character 贰?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9975,How can I remember how to write the Chinese character 鼠?,How do I remember how to write the Chinese character 贰?,False,False,True
+all-MiniLM-L6-v2,0.94,0.9974,How can I improve my speaking?,How do I improve my speaking?,True,False,False
+all-MiniLM-L6-v2,0.94,0.9974,Which is the best company secretaries institute in bangalore?,Which are the best company secretaries institute in Bangalore?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9962,What do recruiters/hiring managers think of Harvard Extension School?,What do recruiters and/or hiring managers think of Harvard Extension School?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9955,How do I calculate this limit?,How can I calculate this limit?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9953,What's the best gaming laptop around $2000?,What's the best gaming laptop under $2000?,True,False,False
+all-MiniLM-L6-v2,0.94,0.9952,How do I tell my parents that I have a girlfriend?,How do I tell my parents I have a girlfriend?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9951,What is the best strategy for Argentina to beat Germany in the World Cup final?,What is the best strategy for Germany to beat Argentina in the World Cup final?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9946,Which areas of an organization are covered by risk based internal auditing?,Which areas of an organization are covered by risk based internal audit?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9942,What are some secrets that a boy would rarely share with a girl?,What are some secrets that a girl would rarely share with a boy?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9934,How can I view a private Instagram?,How do I view a private Instagram?,True,False,False
+all-MiniLM-L6-v2,0.94,0.9933,"Who would win a fight, a Great-white shark or a Long-finned pilot whale?","Who would win a fight, a Great-white shark or a Short-finned pilot whale?",False,True,True
+all-MiniLM-L6-v2,0.94,0.9932,What is the best way to learn English?,What's the best way to learn English?,False,False,False
+all-MiniLM-L6-v2,0.94,0.9931,How can I find my passion?,How do I find my passion?,False,False,False
+all-MiniLM-L6-v2,0.94,0.9922,How can I recover my Gmail account's password?,How can I recover my Gmail account password?,True,False,False
+all-MiniLM-L6-v2,0.94,0.992,Why is America better than England?,Why is England better than America?,False,True,True
+all-MiniLM-L6-v2,0.94,0.992,Where is the best place to find a lb to kg converter?,Where is the best place to find a kg to lb converter?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9915,What do men want from women?,What do women want from men?,False,False,True
+all-MiniLM-L6-v2,0.94,0.9915,Should I tell this girl that I like her?,Should I tell this girl I like her?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9914,What are the best places to visit in Mumbai?,What are the best places to visit in and around Mumbai?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9909,When was the last time you did something for the first time?,When Was the first time you did something for the last time?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9909,Who is the most beautiful Bollywood actress currently?,Who is the most beautiful Bollywood actress?,False,False,False
+all-MiniLM-L6-v2,0.94,0.9907,Does technology make us lazy?,Does technology make us not lazy?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9897,What do South Indians think about North Indians?,What do north Indians think of South Indians?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9893,What are some good mechanical engineering seminar topics?,What are some good seminar topics for mechanical engineering?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9893,Do astronauts in space use Quora?,Do astronauts use quora in space?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9881,Which is the best laptop to buy under 60k in India?,Which is the best laptop under 60k in india?,False,False,False
+all-MiniLM-L6-v2,0.94,0.9875,Content Creation: Does one pageview for a book now have more value than one pageview for a book 50 years ago?,Content Creation: Does one pageview for a book now have more value than one pageview for a book 500 years ago?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9873,Which one is the best gaming laptop under 2000$?,What is the best gaming laptop under 2000$?,True,False,False
+all-MiniLM-L6-v2,0.94,0.9872,Who would win in a war between Russian and China?,Who would win in a war between China and Russia?,False,False,True
+all-MiniLM-L6-v2,0.94,0.987,Which character from Harry Potter do you wish hadn't died and why?,Which character from Harry Potter do you wish had died and why?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9866,How I get job on Unigraphics in Bangalore?,How can I get a job on Unigraphics in Bangalore?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9863,How can I improve my appearance?,What can I do to improve my appearance?,False,True,True
+all-MiniLM-L6-v2,0.94,0.986,How should I prepare for BANK PO exam?,How do I prepare for the Bank PO exam?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9859,What are the best Startups to work for in Bangalore?,Best startups to work in bangalore?,False,True,True
+all-MiniLM-L6-v2,0.94,0.9858,"The club has 37 members, 20 of whom are women and 17 of whom are men. The club needs to form a 4 person party-planning committee. How many committees are possible if the committee must have at least 1 man?","The club has 37 members, 20 of whom are women and 17 of whom are men. The club needs to form a 4 person party-planning committee. How many committees are possible if the committee must have 2 women and 2 men?",False,True,True
+bge-small-en-v1.5,0.95,0.9997,Why didn’t TATA manufacture a highly secured Jaguar/Landrover for PM Narendra Modi ? Why PM still have to use foreign brand car like a BMW ?,Why didn’t TATA manufacture a highly secured Jaguar/Landrover for PM Narendra Modi? Why does PM still have to use foreign brand car like a BMW?,False,True,True
+bge-small-en-v1.5,0.95,0.9989,Which is the best company secretaries institute in bangalore?,Which are the best company secretaries institute in Bangalore?,False,True,True
+bge-small-en-v1.5,0.95,0.9985,What's the best country to visit in summer?,What's the best country to visit in the summer?,False,True,True
+bge-small-en-v1.5,0.95,0.9984,How can I remember how to write the Chinese character 鼠?,How do I remember how to write the Chinese character 贰?,False,True,True
+bge-small-en-v1.5,0.95,0.9984,How can I remember how to write the Chinese character 鼠?,How do I remember how to write the Chinese character 贰?,False,False,True
+bge-small-en-v1.5,0.95,0.9984,How can I view a private Instagram?,How do I view a private Instagram?,True,False,False
+bge-small-en-v1.5,0.95,0.9979,How do you get rid of a double chin?,How do I get rid of a double chin?,False,True,True
+bge-small-en-v1.5,0.95,0.9977,Where is the best place to find a lb to kg converter?,Where is the best place to find a kg to lb converter?,False,True,True
+bge-small-en-v1.5,0.95,0.9976,How can I improve my speaking?,How do I improve my speaking?,True,False,False
+bge-small-en-v1.5,0.95,0.9973,What is the best way to learn English?,What's the best way to learn English?,False,False,False
+bge-small-en-v1.5,0.95,0.9969,How can I recover my Gmail account's password?,How can I recover my Gmail account password?,True,False,False
+bge-small-en-v1.5,0.95,0.9968,How do I tell my parents that I have a girlfriend?,How do I tell my parents I have a girlfriend?,False,True,True
+bge-small-en-v1.5,0.95,0.9957,What do recruiters/hiring managers think of Harvard Extension School?,What do recruiters and/or hiring managers think of Harvard Extension School?,False,True,True
+bge-small-en-v1.5,0.95,0.9954,How do I calculate this limit?,How can I calculate this limit?,False,True,True
+bge-small-en-v1.5,0.95,0.9952,What are some good mechanical engineering seminar topics?,What are some good seminar topics for mechanical engineering?,False,True,True
+bge-small-en-v1.5,0.95,0.9948,Do astronauts in space use Quora?,Do astronauts use quora in space?,False,True,True
+bge-small-en-v1.5,0.95,0.9946,What do men want from women?,What do women want from men?,False,False,True
+bge-small-en-v1.5,0.95,0.9945,"What are the characteristics of someone with Sun in Scorpio, Moon in Leo and Sagittarius rising?","What are the characteristics of someone with Sun in Leo, Moon in Scorpio, and Sagittarius rising?",False,True,True
+bge-small-en-v1.5,0.95,0.9941,How do you take control of a conversation?,How do I take control of a conversation?,False,True,True
+bge-small-en-v1.5,0.95,0.9938,Which one is the best gaming laptop under 2000$?,What is the best gaming laptop under 2000$?,True,False,False
+bge-small-en-v1.5,0.95,0.9938,What are some names of foods that start with the letter x?,What are foods that start with the letter X?,False,True,True
+bge-small-en-v1.5,0.95,0.9936,Which areas of an organization are covered by risk based internal auditing?,Which areas of an organization are covered by risk based internal audit?,False,True,True
+bge-small-en-v1.5,0.95,0.9934,Should I tell this girl that I like her?,Should I tell this girl I like her?,False,True,True
+bge-small-en-v1.5,0.95,0.9933,Is Moto G4 Plus worth buying?,Is it worth to buy moto G4 plus?,False,False,False
+bge-small-en-v1.5,0.95,0.9932,What can I do to improve my English Grammar?,How can I improve my English grammar?,True,False,False
+bge-small-en-v1.5,0.95,0.993,Which is the best restaurant/pub in Hyderabad to watch IPL matches?,Which are the best restaurants/pubs in Hyderabad to watch the IPL matches?,False,True,True
+bge-small-en-v1.5,0.95,0.993,How should I prepare for BANK PO exam?,How do I prepare for the Bank PO exam?,False,True,True
+bge-small-en-v1.5,0.95,0.9929,How can I find my passion?,How do I find my passion?,False,False,False
+bge-small-en-v1.5,0.95,0.9928,How do I become a dentist?,How do you become a dentist?,False,True,True
+bge-small-en-v1.5,0.95,0.9923,How I get job on Unigraphics in Bangalore?,How can I get a job on Unigraphics in Bangalore?,False,True,True
+bge-small-en-v1.5,0.95,0.9917,How do I convert miles to kilometers?,How do you convert kilometers to miles?,False,True,True
+bge-small-en-v1.5,0.95,0.9916,How do I increase organic traffic to website?,How can one increase organic traffic on my website?,True,False,False
+bge-small-en-v1.5,0.95,0.9914,Which is the best coaching for MP psc?,Which is the best coaching for MP psc in MP?,False,True,True
+bge-small-en-v1.5,0.95,0.9912,What is the difference between an electron and electron neutrino?,What is the difference between a neutrino and an electron neutrino?,False,True,True
+bge-small-en-v1.5,0.95,0.9909,What is the difference between screenplay and script?,What's the difference between a script and a screenplay?,True,True,False
+bge-small-en-v1.5,0.95,0.9909,What is the meaning of this?,What's the meaning of this?,False,True,True
+bge-small-en-v1.5,0.95,0.9909,What's the best gaming laptop around $2000?,What's the best gaming laptop under $2000?,True,False,False
+bge-small-en-v1.5,0.95,0.9908,"""Did you read the book """"why the world does not exist"""" by Markus Gabriel?""","""Have you read the book """"Why The World Does Not Exist"""" by Markus Gabriel?""",False,True,True
+bge-small-en-v1.5,0.95,0.9906,What do South Indians think about North Indians?,What do north Indians think of South Indians?,False,True,True
+bge-small-en-v1.5,0.95,0.9906,Which is the best laptop under 50k?,What are some best laptops under 50k?,True,False,False

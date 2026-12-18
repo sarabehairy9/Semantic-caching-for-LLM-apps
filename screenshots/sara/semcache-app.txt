@@ -1,0 +1,54 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::semcache-data-699353518429-us-east-1",
+            "Effect": "Allow",
+            "Sid": "ListOwnBucket"
+        },
+        {
+            "Action": "s3:GetObject",
+            "Resource": [
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/raw/*",
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/processed/*",
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/code/*"
+            ],
+            "Effect": "Allow",
+            "Sid": "ReadData"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject"
+            ],
+            "Resource": [
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/raw/*",
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/processed/*",
+                "arn:aws:s3:::semcache-data-699353518429-us-east-1/results/*"
+            ],
+            "Effect": "Allow",
+            "Sid": "WriteDataAndResults"
+        },
+        {
+            "Condition": {
+                "StringEquals": {
+                    "cloudwatch:namespace": "SemanticCache"
+                }
+            },
+            "Action": "cloudwatch:PutMetricData",
+            "Resource": "*",
+            "Effect": "Allow",
+            "Sid": "CustomMetrics"
+        },
+        {
+            "Action": "bedrock:InvokeModel",
+            "Resource": [
+                "arn:aws:bedrock:*::foundation-model/*",
+                "arn:aws:bedrock:*:699353518429:inference-profile/*"
+            ],
+            "Effect": "Allow",
+            "Sid": "CallLLMOnCacheMiss"
+        }
+    ]
+}

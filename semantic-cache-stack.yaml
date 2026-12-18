@@ -1,0 +1,619 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CS489 Phase 2 - Semantic Caching for Reducing Cost and Latency in Cloud-Hosted
+  LLM Applications. Creates a VPC across 2 Availability Zones (public + private
+  subnets, Internet gateway, NAT gateway), an Application Load Balancer, an
+  Auto Scaling group of EC2 instances running the semantic-cache API, an
+  EC2 experiment runner, an S3
+  bucket for data/results, a least-privilege IAM role and CloudWatch
+  logs, dashboard and alarms.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: semcache
+    AllowedPattern: "[a-z0-9-]+"
+    Description: Short lowercase name used in resource names and tags.
+  InstanceType:
+    Type: String
+    Default: c7i-flex.large
+    AllowedValues: [t3.small, c7i-flex.large, m7i-flex.large, t3.medium, t3.large]
+    Description: c7i-flex.large = 2 vCPU / 4 GB RAM (Free-plan eligible), enough to hold the embedding model in memory.
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Latest Amazon Linux 2023 AMI (looked up automatically).
+  ExperimentInstanceType:
+    Type: String
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.large, t3.xlarge]
+    Description: Instance that runs prepare_data.py and experiment.py (m7i-flex.large = 2 vCPU / 8 GB RAM, Free-plan eligible).
+  KeyName:
+    Type: String
+    Default: ""
+    Description: Optional EC2 key pair name. SSH is NOT opened; use Session Manager to connect.
+  AllowedHttpCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: Who may call the load balancer on port 80 (set to your IP/32 for tighter security).
+  SimilarityThreshold:
+    Type: String
+    Default: "0.85"
+    Description: Cosine-similarity threshold for a cache hit.
+  EmbeddingModel:
+    Type: String
+    Default: sentence-transformers/all-MiniLM-L6-v2
+  LLMModelId:
+    Type: String
+    Default: amazon.nova-micro-v1:0
+    Description: Amazon Bedrock model called on a cache miss.
+
+Conditions:
+  HasKeyName: !Not [!Equals [!Ref KeyName, ""]]
+
+Resources:
+  # ---------------------------------------------------------------- Network
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-vpc"}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-igw"}]
+  IGWAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref VPC, InternetGatewayId: !Ref InternetGateway}
+
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-public-1"}]
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-public-2"}]
+  PrivateSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-private-1"}]
+  PrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.3.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-private-2"}]
+
+  NatEIP:
+    Type: AWS::EC2::EIP
+    DependsOn: IGWAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-nat-eip"}]
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEIP.AllocationId
+      SubnetId: !Ref PublicSubnet1
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-nat"}]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-public-rt"}]
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IGWAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnet1Assoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet1, RouteTableId: !Ref PublicRouteTable}
+  PublicSubnet2Assoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet2, RouteTableId: !Ref PublicRouteTable}
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-private-rt"}]
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+  PrivateSubnet1Assoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnet1, RouteTableId: !Ref PrivateRouteTable}
+  PrivateSubnet2Assoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnet2, RouteTableId: !Ref PrivateRouteTable}
+
+  # S3 gateway endpoint: S3 traffic from private subnets stays inside AWS (no NAT cost).
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PrivateRouteTable]
+
+  # ---------------------------------------------------------------- Security groups
+  ALBSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ALB - HTTP 80 from allowed CIDR only
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AllowedHttpCidr, Description: HTTP from clients}
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-alb-sg"}]
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: App instances - port 8000 from the ALB only, no SSH
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref ALBSecurityGroup, Description: API traffic from ALB}
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-web-sg"}]
+
+  # ---------------------------------------------------------------- Storage
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ProjectName}-data-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 30}
+      Tags: [{Key: Project, Value: !Ref ProjectName}]
+
+  # ---------------------------------------------------------------- IAM (least privilege)
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-ec2-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore   # Session Manager instead of SSH
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy    # ship logs to CloudWatch Logs
+      Policies:
+        - PolicyName: semcache-app
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ListOwnBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DataBucket.Arn
+              - Sid: ReadData
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${DataBucket.Arn}/raw/*"
+                  - !Sub "${DataBucket.Arn}/processed/*"
+                  - !Sub "${DataBucket.Arn}/code/*"
+              - Sid: WriteDataAndResults
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource:
+                  - !Sub "${DataBucket.Arn}/raw/*"
+                  - !Sub "${DataBucket.Arn}/processed/*"
+                  - !Sub "${DataBucket.Arn}/results/*"
+              - Sid: CustomMetrics
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals: {"cloudwatch:namespace": SemanticCache}
+              - Sid: CallLLMOnCacheMiss
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  # ---------------------------------------------------------------- Logs
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/${ProjectName}/app"
+      RetentionInDays: 14
+
+  # ---------------------------------------------------------------- Compute
+  LaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: !Sub "${ProjectName}-lt"
+      LaunchTemplateData:
+        ImageId: !Ref LatestAmiId
+        InstanceType: !Ref InstanceType
+        KeyName: !If [HasKeyName, !Ref KeyName, !Ref "AWS::NoValue"]
+        IamInstanceProfile: {Arn: !GetAtt InstanceProfile.Arn}
+        SecurityGroupIds: [!Ref WebSecurityGroup]
+        MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+        Monitoring: {Enabled: true}
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{Key: Name, Value: !Sub "${ProjectName}-web"}, {Key: Project, Value: !Ref ProjectName}]
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -xe
+            exec > /var/log/user-data.log 2>&1
+            dnf install -y python3.11 python3.11-pip amazon-cloudwatch-agent
+            mkdir -p /opt/semcache /var/log/semcache
+
+            # --- CloudWatch agent: ship app + setup logs to CloudWatch Logs
+            cat > /opt/aws/amazon-cloudwatch-agent/etc/semcache.json <<'CWEOF'
+            {"logs": {"logs_collected": {"files": {"collect_list": [
+              {"file_path": "/var/log/semcache/app.log", "log_group_name": "${AppLogGroup}", "log_stream_name": "{instance_id}/app"},
+              {"file_path": "/var/log/user-data.log", "log_group_name": "${AppLogGroup}", "log_stream_name": "{instance_id}/setup"}
+            ]}}}}
+            CWEOF
+            /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/semcache.json
+
+            # --- Python dependencies (CPU-only PyTorch keeps the install small)
+            python3.11 -m pip install --upgrade pip
+            python3.11 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+            python3.11 -m pip install sentence-transformers fastapi "uvicorn[standard]" boto3 numpy
+
+            # --- Application
+            cat > /opt/semcache/app.py <<'PYEOF'
+            """Semantic cache API: embed question -> nearest cached question -> hit or call LLM."""
+            import json, logging, os, threading, time, urllib.request
+            import boto3, numpy as np
+            from fastapi import FastAPI
+            from pydantic import BaseModel
+            from sentence_transformers import SentenceTransformer
+
+            BUCKET = os.environ["BUCKET"]
+            REGION = os.environ["AWS_REGION_NAME"]
+            THRESHOLD = float(os.environ.get("THRESHOLD", "0.85"))
+            EMBED_MODEL = os.environ.get("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+            LLM_MODEL = os.environ.get("LLM_MODEL", "amazon.nova-micro-v1:0")
+
+            logging.basicConfig(filename="/var/log/semcache/app.log", level=logging.INFO,
+                                format="%(asctime)s %(levelname)s %(message)s")
+            s3 = boto3.client("s3", region_name=REGION)
+            cw = boto3.client("cloudwatch", region_name=REGION)
+            bedrock = boto3.client("bedrock-runtime", region_name=REGION)
+
+            def instance_id():
+                try:
+                    tok = urllib.request.urlopen(urllib.request.Request(
+                        "http://169.254.169.254/latest/api/token", method="PUT",
+                        headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}), timeout=2).read().decode()
+                    return urllib.request.urlopen(urllib.request.Request(
+                        "http://169.254.169.254/latest/meta-data/instance-id",
+                        headers={"X-aws-ec2-metadata-token": tok}), timeout=2).read().decode()
+                except Exception:
+                    return "unknown"
+
+            INSTANCE = instance_id()
+            model = SentenceTransformer(EMBED_MODEL, device="cpu")
+            DIM = model.get_sentence_embedding_dimension()
+            lock = threading.Lock()
+            questions, answers = [], []
+            embs = np.zeros((0, DIM), dtype=np.float32)
+            stats = {"requests": 0, "hits": 0, "misses": 0, "llm_tokens": 0}
+
+            def load_seed():
+                """Warm the cache from s3://BUCKET/processed/cache_seed.jsonl if it exists."""
+                global embs
+                try:
+                    body = s3.get_object(Bucket=BUCKET, Key="processed/cache_seed.jsonl")["Body"].read().decode()
+                except Exception as e:
+                    logging.info("no seed cache loaded: %s", type(e).__name__)
+                    return
+                rows = [json.loads(l) for l in body.splitlines() if l.strip()]
+                if rows:
+                    questions.extend(r["question"] for r in rows)
+                    answers.extend(r["answer"] for r in rows)
+                    embs = model.encode(questions, normalize_embeddings=True, batch_size=64).astype(np.float32)
+                logging.info("seed cache loaded: %d entries", len(rows))
+
+            def call_llm(q):
+                try:
+                    r = bedrock.converse(modelId=LLM_MODEL,
+                                         messages=[{"role": "user", "content": [{"text": q}]}],
+                                         inferenceConfig={"maxTokens": 300})
+                    return r["output"]["message"]["content"][0]["text"], r["usage"]["totalTokens"]
+                except Exception as e:
+                    logging.warning("LLM call failed: %s", e)
+                    return f"[LLM unavailable: {type(e).__name__}]", 0
+
+            def push_metrics(hit, latency_ms):
+                try:
+                    cw.put_metric_data(Namespace="SemanticCache", MetricData=[
+                        {"MetricName": "CacheHit" if hit else "CacheMiss", "Value": 1, "Unit": "Count"},
+                        {"MetricName": "LatencyMs", "Value": latency_ms, "Unit": "Milliseconds",
+                         "Dimensions": [{"Name": "Result", "Value": "hit" if hit else "miss"}]}])
+                except Exception as e:
+                    logging.warning("metric push failed: %s", e)
+
+            load_seed()
+            app = FastAPI(title="Semantic Cache")
+
+            class Ask(BaseModel):
+                question: str
+                threshold: float | None = None
+
+            @app.get("/health")
+            def health():
+                return {"status": "ok", "instance": INSTANCE}
+
+            @app.post("/ask")
+            def ask(req: Ask):
+                global embs
+                t0 = time.perf_counter()
+                thr = THRESHOLD if req.threshold is None else req.threshold
+                e = model.encode([req.question], normalize_embeddings=True)[0].astype(np.float32)
+                with lock:
+                    best, idx = (-1.0, -1)
+                    if len(questions):
+                        sims = embs @ e
+                        idx = int(np.argmax(sims)); best = float(sims[idx])
+                    hit = best >= thr
+                    if hit:
+                        answer, matched = answers[idx], questions[idx]
+                stats["requests"] += 1
+                if hit:
+                    stats["hits"] += 1
+                    tokens = 0
+                else:
+                    stats["misses"] += 1
+                    answer, tokens = call_llm(req.question)
+                    matched = None
+                    stats["llm_tokens"] += tokens
+                    with lock:
+                        questions.append(req.question); answers.append(answer)
+                        embs = np.vstack([embs, e[None, :]])
+                ms = (time.perf_counter() - t0) * 1000
+                threading.Thread(target=push_metrics, args=(hit, ms), daemon=True).start()
+                logging.info(json.dumps({"q": req.question, "hit": hit, "similarity": round(best, 4),
+                                         "threshold": thr, "latency_ms": round(ms, 1), "llm_tokens": tokens}))
+                return {"answer": answer, "cache_hit": hit, "similarity": round(best, 4),
+                        "matched_question": matched, "threshold": thr,
+                        "latency_ms": round(ms, 1), "instance": INSTANCE}
+
+            @app.get("/stats")
+            def get_stats():
+                return {**stats, "cache_size": len(questions), "instance": INSTANCE}
+
+            @app.post("/snapshot")
+            def snapshot():
+                key = f"results/cache_snapshots/{INSTANCE}-{int(time.time())}.jsonl"
+                with lock:
+                    body = "\n".join(json.dumps({"question": q, "answer": a}) for q, a in zip(questions, answers))
+                s3.put_object(Bucket=BUCKET, Key=key, Body=body.encode())
+                return {"saved_to": f"s3://{BUCKET}/{key}", "entries": len(questions)}
+            PYEOF
+
+            # --- Run as a service
+            cat > /etc/systemd/system/semcache.service <<'SVCEOF'
+            [Unit]
+            Description=Semantic cache API
+            After=network-online.target
+            [Service]
+            WorkingDirectory=/opt/semcache
+            Environment=BUCKET=${DataBucket}
+            Environment=AWS_REGION_NAME=${AWS::Region}
+            Environment=THRESHOLD=${SimilarityThreshold}
+            Environment=EMBED_MODEL=${EmbeddingModel}
+            Environment=LLM_MODEL=${LLMModelId}
+            Environment=HF_HOME=/opt/semcache/hf
+            ExecStart=/usr/bin/python3.11 -m uvicorn app:app --host 0.0.0.0 --port 8000
+            Restart=always
+            [Install]
+            WantedBy=multi-user.target
+            SVCEOF
+            systemctl daemon-reload
+            systemctl enable --now semcache
+
+  ExperimentSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Experiment runner - no inbound ports at all (access via Session Manager)
+      VpcId: !Ref VPC
+      Tags: [{Key: Name, Value: !Sub "${ProjectName}-experiment-sg"}]
+
+  ExperimentInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateDefaultRoute, PrivateSubnet1Assoc]
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref ExperimentInstanceType
+      KeyName: !If [HasKeyName, !Ref KeyName, !Ref "AWS::NoValue"]
+      IamInstanceProfile: !Ref InstanceProfile
+      SubnetId: !Ref PrivateSubnet1
+      SecurityGroupIds: [!Ref ExperimentSecurityGroup]
+      Monitoring: true
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 30, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: !Sub "${ProjectName}-experiment"}
+        - {Key: Project, Value: !Ref ProjectName}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -xe
+          exec > /var/log/user-data.log 2>&1
+          dnf install -y python3.11 python3.11-pip
+          python3.11 -m pip install --upgrade pip
+          python3.11 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python3.11 -m pip install sentence-transformers datasets pandas matplotlib boto3 numpy
+          cat > /etc/profile.d/semcache.sh <<'ENVEOF'
+          export BUCKET=${DataBucket}
+          export AWS_REGION_NAME=${AWS::Region}
+          export AWS_DEFAULT_REGION=${AWS::Region}
+          ENVEOF
+          touch /var/log/semcache-ready
+
+  ALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub "${ProjectName}-alb"
+      Scheme: internet-facing
+      Type: application
+      Subnets: [!Ref PublicSubnet1, !Ref PublicSubnet2]
+      SecurityGroups: [!Ref ALBSecurityGroup]
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub "${ProjectName}-tg"
+      VpcId: !Ref VPC
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ALB
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref TargetGroup}]
+
+  AutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: [PrivateDefaultRoute, PrivateSubnet1Assoc, PrivateSubnet2Assoc]
+    Properties:
+      AutoScalingGroupName: !Sub "${ProjectName}-asg"
+      VPCZoneIdentifier: [!Ref PrivateSubnet1, !Ref PrivateSubnet2]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref LaunchTemplate
+        Version: !GetAtt LaunchTemplate.LatestVersionNumber
+      MinSize: "2"
+      DesiredCapacity: "2"
+      MaxSize: "4"
+      TargetGroupARNs: [!Ref TargetGroup]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 900
+      MetricsCollection: [{Granularity: 1Minute}]
+      Tags:
+        - {Key: Project, Value: !Ref ProjectName, PropagateAtLaunch: true}
+
+  CpuScalingPolicy:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref AutoScalingGroup
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification: {PredefinedMetricType: ASGAverageCPUUtilization}
+        TargetValue: 50
+
+  # ---------------------------------------------------------------- Monitoring
+  HighCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-high-cpu"
+      AlarmDescription: Average CPU of the app instances above 70% for 2 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{Name: AutoScalingGroupName, Value: !Ref AutoScalingGroup}]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 70
+      ComparisonOperator: GreaterThanThreshold
+  UnhealthyHostAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-unhealthy-hosts"
+      AlarmDescription: At least one app instance failing the ALB health check
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - {Name: LoadBalancer, Value: !GetAtt ALB.LoadBalancerFullName}
+        - {Name: TargetGroup, Value: !GetAtt TargetGroup.TargetGroupFullName}
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${ProjectName}-dashboard"
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Cache hits vs misses", "region": "${AWS::Region}", "stat": "Sum", "period": 60,
+            "metrics": [["SemanticCache", "CacheHit"], ["SemanticCache", "CacheMiss"]]}},
+          {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Latency (ms): hit vs miss", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["SemanticCache", "LatencyMs", "Result", "hit"], ["SemanticCache", "LatencyMs", "Result", "miss"]]}},
+          {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6, "properties": {
+            "title": "EC2 CPU (Auto Scaling group)", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", "${AutoScalingGroup}"]]}},
+          {"type": "metric", "x": 12, "y": 6, "width": 12, "height": 6, "properties": {
+            "title": "Instances in service", "region": "${AWS::Region}", "stat": "Average", "period": 60,
+            "metrics": [["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", "${AutoScalingGroup}"]]}},
+          {"type": "metric", "x": 0, "y": 12, "width": 24, "height": 6, "properties": {
+            "title": "Load balancer requests", "region": "${AWS::Region}", "stat": "Sum", "period": 60,
+            "metrics": [["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "${ALB.LoadBalancerFullName}"]]}}
+        ]}
+
+Outputs:
+  ExperimentInstanceId:
+    Description: Connect to this instance with Session Manager to run the experiments
+    Value: !Ref ExperimentInstance
+  ApiUrl:
+    Description: Open this URL + /docs to try the semantic cache
+    Value: !Sub "http://${ALB.DNSName}"
+  BucketName:
+    Value: !Ref DataBucket
+  DashboardUrl:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${ProjectName}-dashboard"
+  LogGroup:
+    Value: !Ref AppLogGroup

@@ -1,0 +1,11 @@
+# Used by prepare_data.py and experiment.py (installed automatically on the experiment EC2 instance)
+torch            # CPU build: pip install torch --index-url https://download.pytorch.org/whl/cpu
+sentence-transformers
+datasets
+pandas
+numpy
+matplotlib
+boto3
+# Used by app.py (installed by the stack's start-up script)
+fastapi
+uvicorn[standard]

@@ -1,0 +1,46 @@
+{
+  "run": "run_20261218-180351",
+  "bucket": "semcache-data-699353518429-us-east-1",
+  "region": "us-east-1",
+  "instance_type": "m7i-flex.large",
+  "instance_id": "i-0efa4f35efb625ba5",
+  "seed": 42,
+  "models": "sentence-transformers/all-MiniLM-L6-v2,BAAI/bge-small-en-v1.5",
+  "max_error": 0.02,
+  "llm_model": "amazon.nova-micro-v1:0",
+  "llm_measured": true,
+  "llm_latency_s": 1.3316888515499614,
+  "llm_tokens_in": 16.25,
+  "llm_tokens_out": 287.95,
+  "cost_per_llm_call_usd": 4.088175e-05,
+  "price_in_per_1M": 0.035,
+  "price_out_per_1M": 0.14,
+  "ec2_price_hour": 0.0958,
+  "timings": {
+    "all-MiniLM-L6-v2/val": {
+      "embed_ms_per_question": 4.166248261999999,
+      "search_ms_per_query": 0.029001659400000792,
+      "cache_size": 5000
+    },
+    "all-MiniLM-L6-v2/test": {
+      "embed_ms_per_question": 4.101099138599997,
+      "search_ms_per_query": 0.09165374466668558,
+      "cache_size": 15000
+    },
+    "bge-small-en-v1.5/val": {
+      "embed_ms_per_question": 7.990538257900016,
+      "search_ms_per_query": 0.028403711400005707,
+      "cache_size": 5000
+    },
+    "bge-small-en-v1.5/test": {
+      "embed_ms_per_question": 8.084051420833338,
+      "search_ms_per_query": 0.09116229406669543,
+      "cache_size": 15000
+    }
+  },
+  "python": "3.11.18",
+  "numpy": "2.4.6",
+  "pandas": "3.1.2",
+  "torch": "2.16.0+cpu",
+  "sentence_transformers": "6.3.0"
+}
