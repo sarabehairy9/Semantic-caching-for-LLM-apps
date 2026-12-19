@@ -1,0 +1,161 @@
+SEMANTIC CACHE - LIVE DEMO CHEAT SHEET
+CS489 Phase 2 | Sara Khaled, Dina Ahmed, Maryam Samy
+
+====================================================================
+1. LINKS (type http:// yourself, NOT https://)
+====================================================================
+
+API demo page (Swagger):
+  http://semcache-alb-375392094.us-east-1.elb.amazonaws.com/docs
+
+Health check:
+  http://semcache-alb-375392094.us-east-1.elb.amazonaws.com/health
+
+Cache statistics:
+  http://semcache-alb-375392094.us-east-1.elb.amazonaws.com/stats
+
+CloudWatch dashboard (sign in to the AWS console first):
+  https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#dashboards:name=semcache-dashboard
+
+Target group (2 healthy targets in 2 zones):
+  https://us-east-1.console.aws.amazon.com/ec2/home?region=us-east-1#TargetGroups:
+  then click semcache-tg > Targets tab
+
+Auto Scaling activity:
+  https://us-east-1.console.aws.amazon.com/ec2/home?region=us-east-1#AutoScalingGroups:
+  then click semcache-asg > Activity tab
+
+If a link does not open: CloudFormation > stack semcache > Outputs > ApiUrl.
+
+
+====================================================================
+2. HOW TO SEND A QUESTION ON THE /docs PAGE
+====================================================================
+
+1. Click  POST /ask
+2. Click  Try it out
+3. Delete the example text and paste the request below
+4. Click  Execute
+5. Scroll down to "Response body"
+
+Note: the app runs on 2 servers and each one has its own cache.
+If a step should be a HIT but you get a MISS, look at "instance".
+A different server answered. Send the same request once more.
+
+
+====================================================================
+3. WARM-UP 
+====================================================================
+
+Request:
+  {"question": "How do I learn Python programming?", "threshold": 0.94}
+
+Send it 2 or 3 times, until you have seen BOTH instance ids answer.
+Expected: the first time on each server is a miss, after that a hit.
+
+
+====================================================================
+4. DEMO STEPS AND EXPECTED RESULTS
+====================================================================
+
+STEP 0 - Is it alive?
+  Open the /health link.
+  Expected: HTTP 200, a short OK response.
+
+--------------------------------------------------------------------
+STEP 1 - A MISS (new question, the LLM answers)
+  Request:
+    {"question": "What is the difference between RAM and storage?", "threshold": 0.94}
+  Expected:
+    Code             200
+    "cache_hit":     false
+    "similarity":    low, well below 0.94
+    "matched_question": null      (nothing close enough was found)
+    "latency_ms":    about 1000 to 2000   (Amazon Bedrock answered)
+    "instance":      i-0ff52d24592bb2ba7 or i-0e1279ec8f64f6820
+  Say: "Not in memory, so Amazon Bedrock answered in about 1.5 seconds."
+
+--------------------------------------------------------------------
+STEP 2 - SAME QUESTION AGAIN (exact repeat, a HIT)
+  Request (same as step 1):
+    {"question": "What is the difference between RAM and storage?", "threshold": 0.94}
+  Expected:
+    "cache_hit":     true
+    "similarity":    about 1.0
+    "matched_question": "What is the difference between RAM and storage?"
+    "latency_ms":    a few ms (under about 50)
+  If you get a miss: a different server answered. Send it once more.
+  Say: "Same question, answered from memory, about 100 times faster, no LLM cost."
+
+--------------------------------------------------------------------
+STEP 3 - A PARAPHRASE (different words, same meaning, a HIT)
+  (needs the warm-up in section 3)
+  Request:
+    {"question": "How can I learn Python programming?", "threshold": 0.94}
+  Expected:
+    "cache_hit":     true
+    "similarity":    0.94 or higher
+    "matched_question": "How do I learn Python programming?"
+    "latency_ms":    a few ms
+  TEST THIS BEFORE THE DEMO. If it is a miss, try other close wordings
+  until one hits, and write the winning wording here: ______________________
+  Say: "Different words, same meaning, so the semantic cache recognised it."
+
+--------------------------------------------------------------------
+STEP 4 - BORDERLINE MATCH WITH THE OLD DEFAULT THRESHOLD (0.85) = HIT
+  Request:
+    {"question": "What is the best way to learn Python programming?", "threshold": 0.85}
+  Expected:
+    "cache_hit":     true
+    "similarity":    about 0.936
+    "matched_question": "How do I learn Python programming?"
+  Say: "With a loose threshold the cache accepts this match."
+
+--------------------------------------------------------------------
+STEP 5 - SAME BORDERLINE MATCH WITH OUR TUNED THRESHOLD (0.94) = MISS
+  Request:
+    {"question": "What is the best way to learn Python programming?", "threshold": 0.94}
+  Expected:
+    "cache_hit":     false
+    "similarity":    about 0.936 (below 0.94)
+    "matched_question": null
+    "latency_ms":    about 1000 to 2000
+  Say: "Our tuned threshold of 0.94 rejects borderline matches. That is how
+  we keep wrong answers near 2%, while the default 0.70 gave 31% to 55%."
+  Do steps 4 and 5 in this order and only once each (after step 5 the
+  question is stored, so repeating it would become an exact hit).
+
+--------------------------------------------------------------------
+STEP 6 - CACHE STATISTICS
+  Open the /stats link (or GET /stats on the /docs page).
+  Expected: counts of requests, hits, misses and cache size for the
+  server that answered, plus its instance id.
+
+--------------------------------------------------------------------
+STEP 7 - SHOW IT IS AWS (console tabs)
+  Target group:    2 Healthy targets, us-east-1a and us-east-1b
+  Dashboard:       CacheHit and CacheMiss rise with the requests you just sent
+                   (can take 1 to 2 minutes)
+  Auto Scaling:    activity shows 2 -> 3 -> 4 instances during the load test
+                   (18 Dec 2026, 19:01:51 and 19:08:51 UTC)
+
+
+====================================================================
+5. IF SOMETHING GOES WRONG
+====================================================================
+
+Page does not load       -> check you typed http:// (not https://) and that
+                            CloudFormation shows semcache as CREATE_COMPLETE
+502 or 503 error         -> targets not healthy yet; check the target group
+                            (new instances need about 10 minutes)
+Error mentioning Bedrock -> check Amazon Nova Micro model access in us-east-1
+Nothing works            -> say so calmly and switch to the "Live demo" slide
+                            and the evidence slides in the presentation
+
+
+====================================================================
+6. AFTER THE PRESENTATION
+====================================================================
+
+1. S3 > semcache-data-699353518429-us-east-1 > Empty (all versions)
+2. CloudFormation > semcache > Delete
